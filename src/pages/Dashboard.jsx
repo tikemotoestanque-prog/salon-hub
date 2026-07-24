@@ -110,7 +110,18 @@ export default function Dashboard() {
           <h1>ダッシュボード</h1>
           <p>{TODAY_ISO}（{WD[today.getDay()]}）時点 / お店の今の数字をひと目で</p>
         </div>
-        <button className="btn ghost" onClick={() => nav('/lp')}>デモHPを見る</button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn ghost" onClick={() => nav('/lp')}>デモHPを見る</button>
+          {settings.instagramUrl && (
+            <a
+              className="btn ghost"
+              href={settings.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
+            >📷 Instagramを開く</a>
+          )}
+        </div>
       </div>
 
       <div className="kpi-row">
