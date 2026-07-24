@@ -166,33 +166,19 @@ export default function Dashboard() {
             </div>
           )}
 
-          {/* 通知欄（最優先）：最低限＝件数のみ表示、クリックで詳細を開閉 */}
+          {/* 通知欄（最優先）：最初の6件は常に表示、それ以降は「詳しく見る」で開閉 */}
           <div className="card section">
-            <h3
-              style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-              onClick={() => setShowNotifications((v) => !v)}
-            >
-              <span>
-                お客様からの通知
-                {unreadCount > 0 && <span className="notice-count">{unreadCount}件未読</span>}
-              </span>
-              <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 400 }}>
-                {showNotifications ? '閉じる ▲' : '詳しく見る ▼'}
-              </span>
+            <h3>
+              <span>お客様からの通知</span>
+              {unreadCount > 0 && <span className="notice-count">{unreadCount}件未読</span>}
             </h3>
-            {!showNotifications && (
-              <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--muted)' }}>
-                {notifications.length === 0 ? '新しい通知はありません' : `全${notifications.length}件（クリックして表示）`}
-              </p>
-            )}
-            {showNotifications && (
-            <>
-            <p style={{ margin: '8px 0 10px', fontSize: 12, color: 'var(--muted)' }}>予約・LINEメッセージ・ブロックなど、対応が必要な通知がここに届きます。（30秒ごと自動更新）</p>
+            <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--muted)' }}>予約・LINEメッセージ・ブロックなど、対応が必要な通知がここに届きます。（30秒ごと自動更新）</p>
             {notifications.length === 0 ? (
               <div style={{ color: 'var(--muted)', fontSize: 13 }}>新しい通知はありません</div>
             ) : (
+              <>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {notifications.slice(0, 15).map((n) => {
+                {(showNotifications ? notifications.slice(0, 15) : notifications.slice(0, 6)).map((n) => {
                   const isBlock = n.type === 'line_block'
                   const isReservation = n.type === 'reservation'
                   const isCheckin = n.type === 'checkin'
@@ -225,50 +211,54 @@ export default function Dashboard() {
                         )}
                         {isReservation && <a href="/timetable" style={{ fontSize: 11, padding: '2px 8px', border: '1px solid #2c5e3c', borderRadius: 4, background: 'none', cursor: 'pointer', color: '#2c5e3c', textDecoration: 'none' }}>予約TTを見る →</a>}
                         {(isCheckin || isNewCustomer) && n.customer_id && <button onClick={() => nav('/customer/' + n.customer_id)} style={{ fontSize: 11, padding: '2px 8px', border: `1px solid ${iconColor}`, borderRadius: 4, background: 'none', cursor: 'pointer', color: iconColor }}>カルテを見る →</button>}
-                        {isInstagramDm && <a href="https://www.instagram.com/direct/inbox/" target="_blank" rel="noreferrer" style={{ fontSize: 11, padding: '2px 8px', border: `1px solid ${iconColor}`, borderRadius: 4, background: 'none', cursor: 'pointer', color: iconColor, textDecoration: 'none' }}>Instagramで返信 →</a>}
+                        {isInstagramDm && (
+                          n.customer_id
+                            ? <button onClick={() => nav('/talk/' + n.customer_id)} style={{ fontSize: 11, padding: '2px 8px', border: `1px solid ${iconColor}`, borderRadius: 4, background: 'none', cursor: 'pointer', color: iconColor }}>トークで返信 →</button>
+                            : <a href="https://www.instagram.com/direct/inbox/" target="_blank" rel="noreferrer" style={{ fontSize: 11, padding: '2px 8px', border: `1px solid ${iconColor}`, borderRadius: 4, background: 'none', cursor: 'pointer', color: iconColor, textDecoration: 'none' }}>Instagramで返信 →</a>
+                        )}
                       </div>
                     </div>
                   )
                 })}
               </div>
-            )}
-            </>
+              {notifications.length > 6 && (
+                <p
+                  style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--accent)', cursor: 'pointer' }}
+                  onClick={() => setShowNotifications((v) => !v)}
+                >
+                  {showNotifications ? '閉じる ▲' : `他 ${Math.min(notifications.length, 15) - 6} 件を詳しく見る ▼`}
+                </p>
+              )}
+              </>
             )}
           </div>
 
-          {/* 施術記録もれアラート：最低限＝件数のみ表示、クリックで詳細を開閉 */}
+          {/* 施術記録もれアラート：最初の6件は常に表示、それ以降は「詳しく見る」で開閉 */}
           {m.unrecorded.length > 0 && (
             <div className="card section" style={{ background: '#fff8f0', border: '1px solid #f0c987' }}>
-              <h3
-                style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-                onClick={() => setShowUnrecorded((v) => !v)}
-              >
-                <span>⚠️ 施術記録の入力もれ（{m.unrecorded.length}件）</span>
-                <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 400 }}>
-                  {showUnrecorded ? '閉じる ▲' : '詳しく見る ▼'}
-                </span>
-              </h3>
-              {!showUnrecorded && (
-                <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--muted)' }}>来店時刻を過ぎているのに記録未入力の予約です（クリックして表示）</p>
-              )}
-              {showUnrecorded && (
-                <>
-                  <p style={{ margin: '8px 0 10px', fontSize: 12, color: 'var(--muted)' }}>来店時刻を過ぎているのに、まだ施術記録が入力されていない予約です。売上台帳にも反映されません。</p>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {m.unrecorded.slice(0, 8).map(({ r, c }) => (
-                      <div key={r.id} className="target-row" onClick={() => nav(`/record/${c.id}?date=${encodeURIComponent(r.date)}&staff=${encodeURIComponent(r.staff || '')}&menu=${encodeURIComponent(r.menu || '')}`)}>
-                        <div>
-                          <div className="tname">{c.name}</div>
-                          <div className="tsub">{r.date}（{r.start}〜） / {r.menu || 'メニュー未記入'} / 担当 {r.staff || '未定'}</div>
-                        </div>
-                        <span className="tcta">記録する →</span>
-                      </div>
-                    ))}
+              <h3>⚠️ 施術記録の入力もれ（{m.unrecorded.length}件）</h3>
+              <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--muted)' }}>来店時刻を過ぎているのに、まだ施術記録が入力されていない予約です。売上台帳にも反映されません。</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {(showUnrecorded ? m.unrecorded.slice(0, 30) : m.unrecorded.slice(0, 6)).map(({ r, c }) => (
+                  <div key={r.id} className="target-row" onClick={() => nav(`/record/${c.id}?date=${encodeURIComponent(r.date)}&staff=${encodeURIComponent(r.staff || '')}&menu=${encodeURIComponent(r.menu || '')}`)}>
+                    <div>
+                      <div className="tname">{c.name}</div>
+                      <div className="tsub">{r.date}（{r.start}〜） / {r.menu || 'メニュー未記入'} / 担当 {r.staff || '未定'}</div>
+                    </div>
+                    <span className="tcta">記録する →</span>
                   </div>
-                  {m.unrecorded.length > 8 && (
-                    <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--muted)' }}>他 {m.unrecorded.length - 8} 件あります。予約タイムテーブルの「記録未」バッジからも確認できます。</p>
-                  )}
-                </>
+                ))}
+              </div>
+              {m.unrecorded.length > 6 && (
+                <p
+                  style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--accent)', cursor: 'pointer' }}
+                  onClick={() => setShowUnrecorded((v) => !v)}
+                >
+                  {showUnrecorded ? '閉じる ▲' : `他 ${Math.min(m.unrecorded.length, 30) - 6} 件を詳しく見る ▼`}
+                </p>
+              )}
+              {showUnrecorded && m.unrecorded.length > 30 && (
+                <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--muted)' }}>他 {m.unrecorded.length - 30} 件あります。予約タイムテーブルの「記録未」バッジからも確認できます。</p>
               )}
             </div>
           )}
