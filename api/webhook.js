@@ -141,6 +141,15 @@ async function handleInstagramEvent(req, res, rawBody, body) {
           if (match) {
             customerId = match.id
             customerName = match.name
+            // 一致した顧客に、送信者の生ID（IGSID）を永続化しておく。
+            // ユーザー名は変わりうるが、このIDを保存しておけばトーク画面からの返信時に確実に本人へ送れる。
+            if (match.integrations?.instagramId !== senderId) {
+              const { error: updErr } = await supabase
+                .from('customers')
+                .update({ integrations: { ...(match.integrations || {}), instagramId: senderId } })
+                .eq('id', match.id)
+              if (updErr) console.error('[ig-webhook] customer instagramId update failed', updErr)
+            }
           }
         }
       }
@@ -150,11 +159,24 @@ async function handleInstagramEvent(req, res, rawBody, body) {
         message: text,
         customer_id: customerId,
         customer_name: customerName,
+        ig_user_id: senderId,
         read: false,
         created_at: timestamp,
       })
       if (error) console.error('[ig-webhook] notifications insert failed', error)
       else console.log('[ig-webhook] notification inserted ok')
+
+      // トーク画面の会話履歴用にも保存（LINEと同じmessagesテーブル。channelで区別）。
+      // 未マッチ（customer_id無し）でも、後から紐付いた際に履歴として拾えるよう記録しておく。
+      await supabase.from('messages').insert({
+        customer_id: customerId,
+        ig_user_id: senderId,
+        channel: 'instagram',
+        direction: 'in',
+        text,
+        read: false,
+        created_at: timestamp,
+      }).then(({ error: msgErr }) => msgErr && console.error('[ig-webhook] message insert failed', msgErr))
     }
   }
 

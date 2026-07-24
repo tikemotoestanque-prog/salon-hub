@@ -15,6 +15,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { getTemplates, applyTemplate } from './_lib/templates.js'
 import { DEFAULT_SALON_NAME } from '../src/config/defaults.js'
+import { sendInstagramMessage } from './_lib/instagram.js'
 
 const LINE_TOKEN = process.env.LINE_CHANNEL_ACCESS_TOKEN
 
@@ -76,14 +77,18 @@ async function handleSingle(req, res) {
 }
 
 async function handleReply(req, res) {
-  if (!LINE_TOKEN) return res.status(500).json({ error: 'LINE_CHANNEL_ACCESS_TOKEN not set' })
-  const { customerId, text } = req.body || {}
+  const { customerId, text, channel } = req.body || {}
   if (!customerId || !text) return res.status(400).json({ error: 'customerId and text required' })
 
   const supabase = createClient(process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
   const { data: customer, error } = await supabase
     .from('customers').select('id, integrations').eq('id', customerId).maybeSingle()
   if (error) return res.status(500).json({ error })
+
+  // channel未指定（旧クライアント）は今まで通りLINEとして扱う
+  if (channel === 'instagram') return handleInstagramReply(req, res, supabase, customer, customerId, text)
+
+  if (!LINE_TOKEN) return res.status(500).json({ error: 'LINE_CHANNEL_ACCESS_TOKEN not set' })
   const lineUserId = customer?.integrations?.lineUserId
   if (!lineUserId) return res.status(400).json({ error: 'この顧客はLINE未連携です' })
 
@@ -93,6 +98,30 @@ async function handleReply(req, res) {
   const { data: inserted, error: insErr } = await supabase.from('messages').insert({
     customer_id: customerId,
     line_user_id: lineUserId,
+    channel: 'line',
+    direction: 'out',
+    text,
+    sender: 'スタッフ',
+    read: true,
+  }).select().maybeSingle()
+  if (insErr) console.error('message insert', insErr)
+
+  return res.status(200).json({ ok: true, message: inserted })
+}
+
+// トーク画面からのInstagram返信。LINEと同じmessagesテーブルにchannel='instagram'で記録する。
+// 顧客のintegrations.instagramId（webhook.js側でDM受信時に自動保存済み）を送信先に使う。
+async function handleInstagramReply(req, res, supabase, customer, customerId, text) {
+  const igUserId = customer?.integrations?.instagramId
+  if (!igUserId) return res.status(400).json({ error: 'この顧客はInstagram未連携です' })
+
+  const result = await sendInstagramMessage(igUserId, text)
+  if (!result.ok) return res.status(result.status || 500).json({ error: result.error })
+
+  const { data: inserted, error: insErr } = await supabase.from('messages').insert({
+    customer_id: customerId,
+    ig_user_id: igUserId,
+    channel: 'instagram',
     direction: 'out',
     text,
     sender: 'スタッフ',

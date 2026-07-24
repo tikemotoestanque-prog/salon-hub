@@ -69,7 +69,8 @@ const toResRow = (r) => ({
 const fromRedemptionRow = (r) => ({ customerId: r.customer_id, tag: r.coupon_tag, usedAt: r.used_at, usedBy: r.used_by || '' })
 const toRedemptionRow = (x) => ({ customer_id: x.customerId, coupon_tag: x.tag, used_by: x.usedBy || null })
 const fromMessageRow = (r) => ({
-  id: r.id, customerId: r.customer_id, lineUserId: r.line_user_id, direction: r.direction,
+  id: r.id, customerId: r.customer_id, lineUserId: r.line_user_id, igUserId: r.ig_user_id,
+  channel: r.channel || 'line', direction: r.direction,
   text: r.text, sender: r.sender || '', read: !!r.read, createdAt: r.created_at,
 })
 
@@ -368,11 +369,11 @@ export function StoreProvider({ children }) {
     dbSettings(next)
   }
 
-  // トーク画面：スタッフから顧客へLINE返信（本番はAPI経由で送信、デモはローカルに追記のみ）
-  const sendMessage = async (customerId, text) => {
+  // トーク画面：スタッフから顧客へ返信（LINE/Instagram共通。本番はAPI経由で送信、デモはローカルに追記のみ）
+  const sendMessage = async (customerId, text, channel = 'line') => {
     if (!hasSupabase) {
       // デモモード：実際には送らず、会話上は送った体で見せる
-      const local = { id: 'm' + Date.now(), customerId, direction: 'out', text, sender: 'スタッフ(デモ)', read: true, createdAt: new Date().toISOString() }
+      const local = { id: 'm' + Date.now(), customerId, channel, direction: 'out', text, sender: 'スタッフ(デモ)', read: true, createdAt: new Date().toISOString() }
       setState((s) => ({ ...s, messages: [...s.messages, local] }))
       return { ok: true }
     }
@@ -380,7 +381,7 @@ export function StoreProvider({ children }) {
       const res = await fetch('/api/send-line', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ customerId, text }),
+        body: JSON.stringify({ customerId, text, channel }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) return { ok: false, error: data?.error }
