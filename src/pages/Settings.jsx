@@ -39,6 +39,7 @@ export default function Settings() {
   const [keywordReplies, setKeywordReplies] = useState(settings.keywordReplies || [])
   const [tagList, setTagList] = useState(settings.tags || [])
   const [salesSheetUrl, setSalesSheetUrl] = useState(settings.salesSheetUrl || '')
+  const [instagramUrl, setInstagramUrl] = useState(settings.instagramUrl || '')
   const [dateReminders, setDateReminders] = useState(settings.dateReminders || [])
   const [richMenuEnabled, setRichMenuEnabled] = useState(!!(settings.richMenu && settings.richMenu.enabled))
   const [richMenuStatuses, setRichMenuStatuses] = useState(() => {
@@ -246,6 +247,7 @@ export default function Settings() {
         .filter((r) => r.keyword && r.reply),
       tags: [...new Set(tagList.map((t) => t.trim()).filter(Boolean))],
       salesSheetUrl: salesSheetUrl.trim(),
+      instagramUrl: instagramUrl.trim(),
       dateReminders: dateReminders
         .map((r) => ({
           id: r.id,
@@ -677,6 +679,23 @@ export default function Settings() {
             value={salesSheetUrl}
             onChange={(e) => setSalesSheetUrl(e.target.value)}
             placeholder="https://script.google.com/macros/s/.../exec"
+          />
+        </div>
+      </div>
+
+      {/* Instagram連携 */}
+      <div className="card section">
+        <h3>📷 Instagram連携（任意）</h3>
+        <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--muted)' }}>
+          お店のInstagramアカウントのURLを登録すると、SNS素材ギャラリー画面から直接開けるボタンが表示されます。
+        </p>
+        <div className="field">
+          <label>InstagramアカウントのURL</label>
+          <input
+            type="text"
+            value={instagramUrl}
+            onChange={(e) => setInstagramUrl(e.target.value)}
+            placeholder="https://www.instagram.com/店舗アカウント/"
           />
         </div>
       </div>

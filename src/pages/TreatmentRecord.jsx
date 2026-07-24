@@ -200,7 +200,7 @@ export default function TreatmentRecord() {
               <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>チェックした写真だけが「SNS素材」ギャラリーに表示されます。未チェックの写真は掲載対象になりません。</span>
             </span>
           </label>
-          <ShareBothButton photosBefore={photosBefore} photosAfter={photosAfter} caption={menuRows.map((r) => r.value.trim()).filter(Boolean).join(' + ')} />
+          <ShareBothButton photosBefore={photosBefore} photosAfter={photosAfter} caption={menuRows.map((r) => r.value.trim()).filter(Boolean).join(' + ')} instagramUrl={settings.instagramUrl} />
         </div>
 
         <div className="form-actions">
@@ -239,7 +239,7 @@ function PhotoZone({ label, items, onAdd, onRemove, inputRef }) {
 // 施術前・施術後の写真がそろったら押せるようになる共有ボタン。
 // スマホの共有シートを開き、Instagramや加工アプリ（Canva等）へまとめて渡す。
 // navigator.shareが使えない環境（主にPCブラウザ）では、代わりにまとめてダウンロードする
-function ShareBothButton({ photosBefore, photosAfter, caption }) {
+function ShareBothButton({ photosBefore, photosAfter, caption, instagramUrl }) {
   const ready = photosBefore.length > 0 && photosAfter.length > 0
 
   const shareBoth = async () => {
@@ -268,16 +268,27 @@ function ShareBothButton({ photosBefore, photosAfter, caption }) {
 
   return (
     <div style={{ marginTop: 14 }}>
-      <button
-        type="button"
-        className="btn"
-        disabled={!ready}
-        onClick={shareBoth}
-        style={!ready ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
-      >📤 施術前後の写真をまとめてSNSへ共有</button>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          className="btn"
+          disabled={!ready}
+          onClick={shareBoth}
+          style={!ready ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
+        >📤 施術前後の写真をまとめてSNSへ共有</button>
+        {ready && instagramUrl && (
+          <a
+            className="btn ghost"
+            href={instagramUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
+          >📷 Instagramを開く</a>
+        )}
+      </div>
       <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--muted)' }}>
         {ready
-          ? 'スマホなら共有シートからInstagramや加工アプリ（Canva等）へ渡せます（お客様の同意を得た写真のみご利用ください）。'
+          ? 'スマホなら共有シートからInstagramや加工アプリ（Canva等）へ渡せます（お客様の同意を得た写真のみご利用ください）。「Instagramを開く」は共有後、投稿画面に進むための直接リンクです（写真は自動では読み込まれません）。'
           : '施術前・施術後、両方の写真を1枚以上追加すると押せるようになります。'}
       </p>
     </div>
