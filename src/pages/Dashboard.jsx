@@ -202,18 +202,19 @@ export default function Dashboard() {
                   const isReservation = n.type === 'reservation'
                   const isCheckin = n.type === 'checkin'
                   const isNewCustomer = n.type === 'new_customer'
-                  const bgColor = n.read ? 'var(--bg)' : isBlock ? '#fff3f3' : isReservation ? '#f0faf4' : isCheckin ? '#fef6ec' : isNewCustomer ? '#f3f0fb' : '#f0f9ff'
-                  const borderColor = n.read ? '#eee' : isBlock ? '#ef9a9a' : isReservation ? '#a5d6a7' : isCheckin ? '#f0c987' : isNewCustomer ? '#c3b2e8' : '#90caf9'
-                  const icon = isBlock ? '🚫' : isReservation ? '📅' : isCheckin ? '✅' : isNewCustomer ? '🆕' : '💬'
-                  const iconColor = isBlock ? '#d32f2f' : isReservation ? '#2c5e3c' : isCheckin ? '#c77f1a' : isNewCustomer ? '#6a3fb5' : '#06C755'
+                  const isInstagramDm = n.type === 'instagram_dm'
+                  const bgColor = n.read ? 'var(--bg)' : isBlock ? '#fff3f3' : isReservation ? '#f0faf4' : isCheckin ? '#fef6ec' : isNewCustomer ? '#f3f0fb' : isInstagramDm ? '#fbe6f1' : '#f0f9ff'
+                  const borderColor = n.read ? '#eee' : isBlock ? '#ef9a9a' : isReservation ? '#a5d6a7' : isCheckin ? '#f0c987' : isNewCustomer ? '#c3b2e8' : isInstagramDm ? '#e6a9c9' : '#90caf9'
+                  const icon = isBlock ? '🚫' : isReservation ? '📅' : isCheckin ? '✅' : isNewCustomer ? '🆕' : isInstagramDm ? '📷' : '💬'
+                  const iconColor = isBlock ? '#d32f2f' : isReservation ? '#2c5e3c' : isCheckin ? '#c77f1a' : isNewCustomer ? '#6a3fb5' : isInstagramDm ? '#c13584' : '#06C755'
                   return (
                     <div key={n.id} style={{ padding: '8px 10px', borderRadius: 8, background: bgColor, border: `1px solid ${borderColor}`, display: 'flex', flexDirection: 'column', gap: 4 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontWeight: n.read ? 400 : 700, fontSize: 13 }}>
                           <span style={{ color: iconColor, marginRight: 4 }}>{icon}</span>
-                          {n.customer_name ? (
+                          {n.customer_id ? (
                             <span style={{ cursor: 'pointer', color: 'var(--accent)' }} onClick={() => nav('/customer/' + n.customer_id)}>{n.customer_name}</span>
-                          ) : '未登録のお客様'}
+                          ) : (n.customer_name || '未登録のお客様')}
                         </span>
                         <span style={{ fontSize: 11, color: 'var(--muted)' }}>{n.created_at?.slice(0, 16).replace('T', ' ')}</span>
                       </div>
@@ -222,13 +223,14 @@ export default function Dashboard() {
                         {!n.read && (
                           <button onClick={() => markRead(n.id)} style={{ fontSize: 11, padding: '2px 8px', border: '1px solid #aaa', borderRadius: 4, background: 'none', cursor: 'pointer', color: '#555' }}>既読にする</button>
                         )}
-                        {!isBlock && !isReservation && !isCheckin && !isNewCustomer && (
+                        {!isBlock && !isReservation && !isCheckin && !isNewCustomer && !isInstagramDm && (
                           n.customer_id
                             ? <button onClick={() => nav('/talk/' + n.customer_id)} style={{ fontSize: 11, padding: '2px 8px', border: '1px solid #06C755', borderRadius: 4, background: 'none', cursor: 'pointer', color: '#06C755' }}>トークで返信 →</button>
                             : <a href="https://chat.line.biz/account/@280vvwct" target="_blank" rel="noreferrer" style={{ fontSize: 11, padding: '2px 8px', border: '1px solid #06C755', borderRadius: 4, background: 'none', cursor: 'pointer', color: '#06C755', textDecoration: 'none' }}>LINEで返信 →</a>
                         )}
                         {isReservation && <a href="/timetable" style={{ fontSize: 11, padding: '2px 8px', border: '1px solid #2c5e3c', borderRadius: 4, background: 'none', cursor: 'pointer', color: '#2c5e3c', textDecoration: 'none' }}>予約TTを見る →</a>}
                         {(isCheckin || isNewCustomer) && n.customer_id && <button onClick={() => nav('/customer/' + n.customer_id)} style={{ fontSize: 11, padding: '2px 8px', border: `1px solid ${iconColor}`, borderRadius: 4, background: 'none', cursor: 'pointer', color: iconColor }}>カルテを見る →</button>}
+                        {isInstagramDm && <a href="https://www.instagram.com/direct/inbox/" target="_blank" rel="noreferrer" style={{ fontSize: 11, padding: '2px 8px', border: `1px solid ${iconColor}`, borderRadius: 4, background: 'none', cursor: 'pointer', color: iconColor, textDecoration: 'none' }}>Instagramで返信 →</a>}
                       </div>
                     </div>
                   )
