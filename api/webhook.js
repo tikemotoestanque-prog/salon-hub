@@ -51,6 +51,52 @@ function verifyInstagramSignature(rawBody, signatureHeader) {
   return signatureHeader === expected
 }
 
+// DM送信者のInstagramユーザー名(顧客詳細の「外部連携」欄に手入力されているもの、例: @iketakugram)と
+// 突き合わせるための正規化。先頭の@・前後の空白・大文字小文字の違いを吸収する。
+function normalizeInstagramHandle(value) {
+  if (!value) return ''
+  return String(value).trim().replace(/^@/, '').toLowerCase()
+}
+
+// Webhookのペイロードにはsender.id（IGSID、内部ID）しか入っておらずユーザー名が含まれないため、
+// Instagram Graph API（graph.instagram.com）に問い合わせてユーザー名を解決する。
+// INSTAGRAM_ACCESS_TOKEN未設定の場合は解決できないため、その場合は照合をスキップする（従来通りIDだけの表示に戻る）。
+async function fetchInstagramUsername(senderId) {
+  const token = process.env.INSTAGRAM_ACCESS_TOKEN
+  if (!token || !senderId) return null
+  try {
+    const res = await fetch(
+      `https://graph.instagram.com/${senderId}?fields=username&access_token=${token}`
+    )
+    const data = await res.json()
+    if (data?.username) return data.username
+    console.error('[ig-webhook] username fetch failed', data)
+    return null
+  } catch (e) {
+    console.error('[ig-webhook] username fetch error', e)
+    return null
+  }
+}
+
+// 解決できたユーザー名を、顧客テーブルのintegrations.instagramと突き合わせて顧客を特定する。
+// 顧客数はそれほど多くない想定のため、instagram登録済みの顧客だけをまとめて取得しJS側で正規化比較する。
+async function findCustomerByInstagramUsername(username) {
+  const target = normalizeInstagramHandle(username)
+  if (!target) return null
+  const { data, error } = await supabase
+    .from('customers')
+    .select('id, name, integrations')
+    .not('integrations->>instagram', 'is', null)
+  if (error) {
+    console.error('[ig-webhook] customer lookup failed', error)
+    return null
+  }
+  const match = (data || []).find(
+    (c) => normalizeInstagramHandle(c.integrations?.instagram) === target
+  )
+  return match || null
+}
+
 // GET /api/webhook?hub.mode=subscribe&hub.verify_token=...&hub.challenge=...
 // Meta側でWebhook購読を登録する際の検証ハンドシェイク
 function handleInstagramVerify(req, res) {
@@ -84,11 +130,26 @@ async function handleInstagramEvent(req, res, rawBody, body) {
       const senderId = ev.sender?.id || null
       const timestamp = ev.timestamp ? new Date(ev.timestamp).toISOString() : new Date().toISOString()
 
+      // 送信者のユーザー名を解決し、顧客詳細の「外部連携」欄に登録済みのInstagramアカウントと照合する。
+      // 解決・照合に失敗しても通知自体は今まで通りID表示で記録する（フォールバック）。
+      let customerId = null
+      let customerName = senderId ? `IGユーザー(${senderId.slice(-6)})` : null
+      if (senderId) {
+        const username = await fetchInstagramUsername(senderId)
+        if (username) {
+          const match = await findCustomerByInstagramUsername(username)
+          if (match) {
+            customerId = match.id
+            customerName = match.name
+          }
+        }
+      }
+
       const { error } = await supabase.from('notifications').insert({
         type: 'instagram_dm',
         message: text,
-        customer_id: null,
-        customer_name: senderId ? `IGユーザー(${senderId.slice(-6)})` : null,
+        customer_id: customerId,
+        customer_name: customerName,
         read: false,
         created_at: timestamp,
       })
