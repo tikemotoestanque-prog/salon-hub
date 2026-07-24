@@ -48,11 +48,14 @@ function handleInstagramVerify(req, res) {
 // POST（object: 'instagram'のペイロード）→ DM受信をnotificationsに記録
 async function handleInstagramEvent(req, res, rawBody) {
   const sig = req.headers['x-hub-signature-256']
-  if (!verifyInstagramSignature(rawBody, sig)) {
+  const sigOk = verifyInstagramSignature(rawBody, sig)
+  console.log('[ig-webhook] signature check', { hasSecret: !!process.env.INSTAGRAM_APP_SECRET, hasSigHeader: !!sig, sigOk })
+  if (!sigOk) {
     return res.status(401).json({ error: 'Invalid signature' })
   }
 
   const entries = req.body?.entry || []
+  console.log('[ig-webhook] entries received', JSON.stringify(req.body).slice(0, 2000))
   for (const entry of entries) {
     const messagingEvents = entry.messaging || []
     for (const ev of messagingEvents) {
@@ -63,7 +66,7 @@ async function handleInstagramEvent(req, res, rawBody) {
       const senderId = ev.sender?.id || null
       const timestamp = ev.timestamp ? new Date(ev.timestamp).toISOString() : new Date().toISOString()
 
-      await supabase.from('notifications').insert({
+      const { error } = await supabase.from('notifications').insert({
         type: 'instagram_dm',
         message: text,
         customer_id: null,
@@ -71,6 +74,8 @@ async function handleInstagramEvent(req, res, rawBody) {
         read: false,
         created_at: timestamp,
       })
+      if (error) console.error('[ig-webhook] notifications insert failed', error)
+      else console.log('[ig-webhook] notification inserted ok')
     }
   }
 
@@ -80,6 +85,8 @@ async function handleInstagramEvent(req, res, rawBody) {
 export default async function handler(req, res) {
   if (req.method === 'GET') return handleInstagramVerify(req, res)
   if (req.method !== 'POST') return res.status(405).end()
+
+  console.log('[webhook] POST received', { hasObject: !!req.body?.object, object: req.body?.object })
 
   // MetaからのInstagram Webhookイベント（{object: 'instagram', entry: [...]}）は
   // LINEのペイロード（{events: [...]}）と形が違うので、ここで振り分ける
