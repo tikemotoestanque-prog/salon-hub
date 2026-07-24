@@ -21,8 +21,72 @@ function verifySignature(body, signature) {
   return hash === signature
 }
 
+// ===== Instagram（Meta）Webhook =====
+// Socialsmiler自社IGアカウントへのDM受信を通知として記録するだけの用途（返信送信機能は持たない）。
+// Vercel関数12個上限のため、新規ファイルは作らずLINE用のこのファイルに同居させている。
+
+function verifyInstagramSignature(rawBody, signatureHeader) {
+  const secret = process.env.INSTAGRAM_APP_SECRET
+  if (!secret) return true // 未設定時はスキップ（開発用）
+  if (!signatureHeader) return false
+  const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(rawBody).digest('hex')
+  return signatureHeader === expected
+}
+
+// GET /api/webhook?hub.mode=subscribe&hub.verify_token=...&hub.challenge=...
+// Meta側でWebhook購読を登録する際の検証ハンドシェイク
+function handleInstagramVerify(req, res) {
+  const mode = req.query['hub.mode']
+  const token = req.query['hub.verify_token']
+  const challenge = req.query['hub.challenge']
+  if (mode === 'subscribe' && token && token === process.env.INSTAGRAM_VERIFY_TOKEN) {
+    return res.status(200).send(challenge)
+  }
+  return res.status(403).end()
+}
+
+// POST（object: 'instagram'のペイロード）→ DM受信をnotificationsに記録
+async function handleInstagramEvent(req, res, rawBody) {
+  const sig = req.headers['x-hub-signature-256']
+  if (!verifyInstagramSignature(rawBody, sig)) {
+    return res.status(401).json({ error: 'Invalid signature' })
+  }
+
+  const entries = req.body?.entry || []
+  for (const entry of entries) {
+    const messagingEvents = entry.messaging || []
+    for (const ev of messagingEvents) {
+      // Instagram側からのエコー（自分が送った側）は通知しない
+      if (ev.message?.is_echo) continue
+      const text = ev.message?.text
+      if (!text) continue
+      const senderId = ev.sender?.id || null
+      const timestamp = ev.timestamp ? new Date(ev.timestamp).toISOString() : new Date().toISOString()
+
+      await supabase.from('notifications').insert({
+        type: 'instagram_dm',
+        message: text,
+        customer_id: null,
+        customer_name: senderId ? `IGユーザー(${senderId.slice(-6)})` : null,
+        read: false,
+        created_at: timestamp,
+      })
+    }
+  }
+
+  return res.status(200).json({ ok: true })
+}
+
 export default async function handler(req, res) {
+  if (req.method === 'GET') return handleInstagramVerify(req, res)
   if (req.method !== 'POST') return res.status(405).end()
+
+  // MetaからのInstagram Webhookイベント（{object: 'instagram', entry: [...]}）は
+  // LINEのペイロード（{events: [...]}）と形が違うので、ここで振り分ける
+  if (req.body?.object) {
+    const rawBody = JSON.stringify(req.body)
+    return handleInstagramEvent(req, res, rawBody)
+  }
 
   // 署名検証
   const sig = req.headers['x-line-signature']
