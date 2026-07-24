@@ -237,8 +237,9 @@ function PhotoZone({ label, items, onAdd, onRemove, inputRef }) {
 }
 
 // 施術前・施術後の写真がそろったら押せるようになる共有ボタン。
-// スマホの共有シートを開き、Instagramや加工アプリ（Canva等）へまとめて渡す。
-// navigator.shareが使えない環境（主にPCブラウザ）では、代わりにまとめてダウンロードする
+// スマホの共有シートを開き、Instagramへまとめて渡す。
+// navigator.shareが使えない環境（主にPCブラウザ）では、まとめてダウンロードしたあと
+// 設定済みのInstagramアカウントを直接開く（写真は自動では読み込まれないため手動投稿が必要）
 function ShareBothButton({ photosBefore, photosAfter, caption, instagramUrl }) {
   const ready = photosBefore.length > 0 && photosAfter.length > 0
 
@@ -253,7 +254,7 @@ function ShareBothButton({ photosBefore, photosAfter, caption, instagramUrl }) {
     } catch (e) {
       if (e?.name === 'AbortError') return
     }
-    // フォールバック：まとめてダウンロードする
+    // フォールバック（主にPCブラウザ）：まとめてダウンロードしてから、Instagramを直接開く
     files.forEach((file, i) => {
       const url = URL.createObjectURL(file)
       const a = document.createElement('a')
@@ -264,31 +265,23 @@ function ShareBothButton({ photosBefore, photosAfter, caption, instagramUrl }) {
       a.remove()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     })
+    if (instagramUrl) {
+      window.open(instagramUrl, '_blank', 'noopener,noreferrer')
+    }
   }
 
   return (
     <div style={{ marginTop: 14 }}>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button
-          type="button"
-          className="btn"
-          disabled={!ready}
-          onClick={shareBoth}
-          style={!ready ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
-        >📤 施術前後の写真をまとめてSNSへ共有</button>
-        {ready && instagramUrl && (
-          <a
-            className="btn ghost"
-            href={instagramUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
-          >📷 Instagramを開く</a>
-        )}
-      </div>
+      <button
+        type="button"
+        className="btn"
+        disabled={!ready}
+        onClick={shareBoth}
+        style={!ready ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
+      >📤 施術前後の写真をInstagramへ共有</button>
       <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--muted)' }}>
         {ready
-          ? 'スマホなら共有シートからInstagramや加工アプリ（Canva等）へ渡せます（お客様の同意を得た写真のみご利用ください）。「Instagramを開く」は共有後、投稿画面に進むための直接リンクです（写真は自動では読み込まれません）。'
+          ? 'スマホなら共有シートからそのままInstagramへ写真を渡せます（お客様の同意を得た写真のみご利用ください）。PCの場合は写真をダウンロードしたあと、自動でInstagramを開きます（写真は自動では読み込まれないため、ダウンロードした写真をご自身で投稿してください）。'
           : '施術前・施術後、両方の写真を1枚以上追加すると押せるようになります。'}
       </p>
     </div>
