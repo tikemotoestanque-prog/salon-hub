@@ -14,7 +14,7 @@ const PERIODS = [
 ]
 
 export default function SnsGallery() {
-  const { customers } = useStore()
+  const { customers, settings } = useStore()
   const [period, setPeriod] = useState('all')
   const [menuFilter, setMenuFilter] = useState('all')
 
@@ -56,6 +56,17 @@ export default function SnsGallery() {
           <h1>📸 SNS素材ギャラリー</h1>
           <p>お客様の同意を得たBefore/After写真だけを一覧できます。まとめリール等の素材探しにご利用ください（同意済み {entries.length} 件）。</p>
         </div>
+        {settings.instagramUrl && (
+          <a
+            className="btn"
+            href={settings.instagramUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
+          >
+            📷 Instagramを開く
+          </a>
+        )}
       </div>
 
       <div className="toolbar">
