@@ -11,6 +11,24 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY
 )
 
+// 署名検証には「Metaが送ってきた生のバイト列」が必要。Vercelの自動JSONパース後に
+// req.bodyをJSON.stringifyし直すと、キー順序やエスケープが変わってHMACが一致しないことがある
+// （実際にInstagram側の署名検証だけ401になる原因だった）。そのためbodyParserを切り、
+// 自前でストリームから生ボディを読み取ってから、LINE/Instagramどちらの検証にも使う。
+export const config = {
+  api: {
+    bodyParser: false,
+  },
+}
+
+async function getRawBody(req) {
+  const chunks = []
+  for await (const chunk of req) {
+    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk)
+  }
+  return Buffer.concat(chunks).toString('utf8')
+}
+
 function verifySignature(body, signature) {
   const secret = process.env.LINE_CHANNEL_SECRET
   if (!secret) return true // 未設定時はスキップ（開発用）
@@ -46,7 +64,7 @@ function handleInstagramVerify(req, res) {
 }
 
 // POST（object: 'instagram'のペイロード）→ DM受信をnotificationsに記録
-async function handleInstagramEvent(req, res, rawBody) {
+async function handleInstagramEvent(req, res, rawBody, body) {
   const sig = req.headers['x-hub-signature-256']
   const sigOk = verifyInstagramSignature(rawBody, sig)
   console.log('[ig-webhook] signature check', { hasSecret: !!process.env.INSTAGRAM_APP_SECRET, hasSigHeader: !!sig, sigOk })
@@ -54,8 +72,8 @@ async function handleInstagramEvent(req, res, rawBody) {
     return res.status(401).json({ error: 'Invalid signature' })
   }
 
-  const entries = req.body?.entry || []
-  console.log('[ig-webhook] entries received', JSON.stringify(req.body).slice(0, 2000))
+  const entries = body?.entry || []
+  console.log('[ig-webhook] entries received', JSON.stringify(body).slice(0, 2000))
   for (const entry of entries) {
     const messagingEvents = entry.messaging || []
     for (const ev of messagingEvents) {
@@ -86,23 +104,30 @@ export default async function handler(req, res) {
   if (req.method === 'GET') return handleInstagramVerify(req, res)
   if (req.method !== 'POST') return res.status(405).end()
 
-  console.log('[webhook] POST received', { hasObject: !!req.body?.object, object: req.body?.object })
+  const rawBody = await getRawBody(req)
+  let body = {}
+  try {
+    body = rawBody ? JSON.parse(rawBody) : {}
+  } catch (e) {
+    console.error('[webhook] JSON parse failed', e)
+    return res.status(400).json({ error: 'Invalid JSON' })
+  }
+
+  console.log('[webhook] POST received', { hasObject: !!body?.object, object: body?.object })
 
   // MetaからのInstagram Webhookイベント（{object: 'instagram', entry: [...]}）は
   // LINEのペイロード（{events: [...]}）と形が違うので、ここで振り分ける
-  if (req.body?.object) {
-    const rawBody = JSON.stringify(req.body)
-    return handleInstagramEvent(req, res, rawBody)
+  if (body?.object) {
+    return handleInstagramEvent(req, res, rawBody, body)
   }
 
   // 署名検証
   const sig = req.headers['x-line-signature']
-  const rawBody = JSON.stringify(req.body)
   if (!verifySignature(rawBody, sig)) {
     return res.status(401).json({ error: 'Invalid signature' })
   }
 
-  const events = req.body?.events || []
+  const events = body?.events || []
 
   for (const event of events) {
     // 友達追加イベント → 即時あいさつメッセージ
