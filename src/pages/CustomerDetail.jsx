@@ -155,12 +155,31 @@ export default function CustomerDetail() {
                     <div className="menu">{h.menu}</div>
                     {h.note && <div className="note">{h.note}</div>}
                     {h.photos?.length > 0 && (
-                      <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                        {h.photos.map((p, pi) => (
-                          <a key={pi} href={p.url} target="_blank" rel="noopener noreferrer">
-                            <img src={p.url} alt={p.tag} style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 4, border: '1px solid #ddd' }} title={p.tag === 'before' ? '施術前' : '施術後'} />
-                          </a>
-                        ))}
+                      // Before/After写真はオカエルの差別化ポイントなので、サムネイルでも
+                      // 「施術前／施術後」が一目で分かるようラベル付きで大きめに出す
+                      <div style={{ display: 'flex', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
+                        {h.photos.map((p, pi) => {
+                          const isBefore = p.tag === 'before'
+                          const label = isBefore ? '施術前' : '施術後'
+                          return (
+                            <a key={pi} href={p.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>
+                              <div style={{ position: 'relative', lineHeight: 0 }}>
+                                <img
+                                  src={p.url}
+                                  alt={label}
+                                  title={label}
+                                  style={{ width: 104, height: 104, objectFit: 'cover', borderRadius: 8, border: '1px solid #ddd', display: 'block' }}
+                                />
+                                <span style={{
+                                  position: 'absolute', left: 4, bottom: 4,
+                                  fontSize: 10, lineHeight: 1, padding: '3px 6px', borderRadius: 4,
+                                  background: isBefore ? 'rgba(60,60,60,.78)' : 'rgba(44,94,60,.85)',
+                                  color: '#fff', fontWeight: 700, letterSpacing: '.02em',
+                                }}>{label}</span>
+                              </div>
+                            </a>
+                          )
+                        })}
                       </div>
                     )}
                     {h.recipe && (
