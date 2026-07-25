@@ -290,10 +290,25 @@ export default function Dashboard() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {m.todayResList.map((r) => {
                   const prog = IS_DEMO ? resProgress(r) : null
+                  // 前回カルテのプレビュー（写真・メモを一目で）：忙しい時にすぐ思い出せるように
+                  const c = r.customerId ? customers.find((x) => x.id === r.customerId) : null
+                  const prevRecord = c?.history?.find((h) => h.date !== r.date) || null
+                  const prevPhoto = prevRecord?.photos?.[0]?.url
+                  const prevNote = prevRecord?.note
                   return (
                   <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', background: 'var(--bg)', borderRadius: 6, cursor: 'pointer' }} onClick={() => nav('/timetable')}>
                     <span style={{ fontWeight: 700, fontSize: 13, minWidth: 48 }}>{r.start}</span>
-                    <span style={{ flex: 1, fontSize: 13 }}>{r.customer}</span>
+                    {prevPhoto && (
+                      <img src={prevPhoto} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover', flexShrink: 0 }} />
+                    )}
+                    <span style={{ flex: 1, fontSize: 13, minWidth: 0 }}>
+                      <div>{r.customer}</div>
+                      {prevNote && (
+                        <div style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          前回カルテ：{prevNote}
+                        </div>
+                      )}
+                    </span>
                     <span style={{ fontSize: 12, color: 'var(--muted)' }}>{r.menu}</span>
                     <span style={{ fontSize: 12, color: 'var(--muted)' }}>{r.staff}</span>
                     {prog && <span className={'res-chip res-chip-' + prog}>{prog === 'done' ? '✓ 済' : prog === 'now' ? '来店中' : '予定'}</span>}
