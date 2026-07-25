@@ -123,7 +123,7 @@ export default function LiffPage() {
           </div>
           <div style={{ marginBottom: '0.9rem' }}>
             <label style={labelStyle}>電話番号 <span style={{ color: '#d32f2f' }}>*</span></label>
-            <input value={reg.phone} onChange={setRegField('phone')} required placeholder="09012345678" inputMode="tel" style={inputStyle} />
+            <input value={reg.phone} onChange={setRegField('phone')} required placeholder="09001234567" inputMode="tel" style={inputStyle} />
           </div>
           <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.25rem' }}>
             <div style={{ flex: 1 }}>
