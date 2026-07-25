@@ -72,6 +72,12 @@ export const G_REVIEW_META = {
 
 const visit = (date, staff, menu, note, recipe) => ({ date, staff, menu, note, recipe })
 
+// デモ顧客用の架空LINEユーザーID。実在のIDではないため実送信はできないが、
+// api/send-line.js 側で `Udemo_` 始まりを「デモ送信」として扱うので、
+// 商談中に一括送信ボタンを押しても成功メッセージが出る（LINE APIは呼ばれない）。
+export const DEMO_LINE_PREFIX = 'Udemo_'
+const DEMO_LINE_ID = (id) => `${DEMO_LINE_PREFIX}${id}`
+
 // 手書きの主要5名（リッチなデータ）。この後ろに自動生成95名を足して計100名にする。
 const handCustomers = [
   {
@@ -92,7 +98,7 @@ const handCustomers = [
     hair: { type: '硬毛・多毛', condition: 'ダメージ中', scalp: '乾燥気味', notes: 'うねりが出やすい。梅雨時は特に広がる。' },
     allergies: ['ジアミン（弱）', 'ラテックス'],
     reservationPattern: '約5週間ごと・土曜午前を好む',
-    integrations: { line: '連携済', instagram: '@hanako_y', google: '投稿済', googleDate: '2026-06-12' },
+    integrations: { line: '連携済', lineUserId: DEMO_LINE_ID('c001'), instagram: '@hanako_y', google: '投稿済', googleDate: '2026-06-12' },
     stepDelivery: [
       { step: 1, title: '来店翌日サンクスメッセージ', status: '配信済', date: '2026-06-11' },
       { step: 2, title: '2週間後ホームケア案内', status: '配信済', date: '2026-06-24' },
@@ -129,7 +135,7 @@ const handCustomers = [
     hair: { type: '軟毛・普通量', condition: '良好', scalp: '脂性', notes: 'クセが弱く、パーマがとれやすい。' },
     allergies: [],
     reservationPattern: '約2ヶ月ごと・平日夜を好む',
-    integrations: { line: '連携済', instagram: '未連携', google: '依頼送信済', googleDate: '2026-04-02' },
+    integrations: { line: '連携済', lineUserId: DEMO_LINE_ID('c002'), instagram: '未連携', google: '依頼送信済', googleDate: '2026-04-02' },
     stepDelivery: [
       { step: 1, title: '来店翌日サンクスメッセージ', status: '配信済', date: '2026-04-02' },
       { step: 2, title: '60日経過フォローDM', status: '配信済', date: '2026-05-31' },
@@ -166,7 +172,7 @@ const handCustomers = [
     hair: { type: '普通毛・普通量', condition: 'ブリーチ毛・ダメージ大', scalp: '敏感', notes: 'ブリーチ履歴あり。頭皮がしみやすいので保護必須。' },
     allergies: ['ジアミン（強）'],
     reservationPattern: 'まだ来店2回・パターン未確定',
-    integrations: { line: '連携済', instagram: '@misaki_0105', google: '未送信' },
+    integrations: { line: '連携済', lineUserId: DEMO_LINE_ID('c003'), instagram: '@misaki_0105', google: '未送信' },
     stepDelivery: [
       { step: 1, title: '初回来店お礼+next案内', status: '配信済', date: '2026-06-21' },
       { step: 2, title: '1週間後カラー褪色ケア', status: '予約', date: '2026-06-27' },
@@ -232,7 +238,7 @@ const handCustomers = [
     hair: { type: '普通毛・多毛', condition: '良好', scalp: '普通', notes: '襟足が伸びやすい。短めキープを好む。' },
     allergies: [],
     reservationPattern: '約4週間ごと・日曜午前固定',
-    integrations: { line: '連携済', instagram: '未連携', google: '投稿済', googleDate: '2026-05-31' },
+    integrations: { line: '連携済', lineUserId: DEMO_LINE_ID('c005'), instagram: '未連携', google: '投稿済', googleDate: '2026-05-31' },
     stepDelivery: [
       { step: 1, title: '来店翌日サンクスメッセージ', status: '配信済', date: '2026-05-31' },
       { step: 2, title: '4週間後リマインド', status: '予約', date: '2026-06-27' },
@@ -422,11 +428,19 @@ function genCustomers(n) {
       hair: { type: pick(HAIR_TYPE), condition: pick(HAIR_COND), scalp: pick(SCALP), notes: pick(NOTES) },
       allergies: rnd() < 0.25 ? [pick(ALLERGY_POOL)] : [],
       reservationPattern: pick(PATTERNS),
-      integrations: {
-        line: rnd() < 0.75 ? '連携済' : '未連携',
-        instagram: rnd() < 0.3 ? '@' + id : '未連携',
-        google: pick(gStates),
-      },
+      integrations: (() => {
+        // LINE連携は「連携済」ラベルだけでなく lineUserId も持たせる。
+        // 画面側（フォロー漏れ一覧・カルテの外部連携欄）は lineUserId の有無で
+        // 判定しているため、ラベルだけだと全員「LINE未連携」に見えてしまう。
+        // 本番では api/liff/register.js が両方を同時にセットするので、それに合わせる。
+        const linked = rnd() < 0.75
+        return {
+          line: linked ? '連携済' : '未連携',
+          lineUserId: linked ? DEMO_LINE_ID(id) : '',
+          instagram: rnd() < 0.3 ? '@' + id : '未連携',
+          google: pick(gStates),
+        }
+      })(),
       stepDelivery: [
         { step: 1, title: '来店翌日サンクスメッセージ', status: '配信済', date: lastVisit },
         { step: 2, title: '2週間後ホームケア案内', status: rnd() < 0.5 ? '配信済' : '予約', date: '-' },
