@@ -16,11 +16,12 @@ import { createClient } from '@supabase/supabase-js'
 import { getTemplates, applyTemplate } from './_lib/templates.js'
 import { DEFAULT_SALON_NAME } from '../src/config/defaults.js'
 import { sendInstagramMessage } from './_lib/instagram.js'
+import { DEMO_LINE_PREFIX, isDemoLineId } from './_lib/line.js'
 
 const LINE_TOKEN = process.env.LINE_CHANNEL_ACCESS_TOKEN
 
 async function pushLine(userId, messages) {
-  if (!LINE_TOKEN || !userId) return { ok: false }
+  if (!LINE_TOKEN || !userId || isDemoLineId(userId)) return { ok: false }
   const response = await fetch('https://api.line.me/v2/bot/message/push', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${LINE_TOKEN}` },
@@ -52,8 +53,10 @@ async function handleBroadcast(req, res) {
   for (const c of customers || []) {
     const lineUserId = c.integrations?.lineUserId
     const text = applyTemplate(tmpl.reengage, { customerName: c.name, salonName })
-    if (!lineUserId) {
-      // LINE未連携：実送信はできないため、デモ送信として成功扱いにする（実際のLINE APIは呼ばない）
+    if (!lineUserId || lineUserId.startsWith(DEMO_LINE_PREFIX)) {
+      // LINE未連携、またはデモ用サンプル顧客（Udemo_始まりの架空ID）：
+      // 実送信はできないため、デモ送信として成功扱いにする（LINE APIは呼ばない）。
+      // 架空IDのままAPIを叩くと必ず失敗し、商談中に「0名に送信」と出てしまうため。
       demoSent++
       sent++
       continue

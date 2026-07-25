@@ -40,6 +40,7 @@ import { createClient } from '@supabase/supabase-js'
 import { getTemplates, applyTemplate } from './_lib/templates.js'
 import { checkLineChannel, saveLineHealth } from './_lib/lineHealth.js'
 import { DEFAULT_SALON_NAME } from '../src/config/defaults.js'
+import { isDemoLineId } from './_lib/line.js'
 import { avgIntervalDays } from '../src/utils.js'
 
 const supabase = createClient(
@@ -50,7 +51,8 @@ const supabase = createClient(
 const LINE_TOKEN = process.env.LINE_CHANNEL_ACCESS_TOKEN
 
 async function sendLine(userId, text) {
-  if (!LINE_TOKEN || !userId) return
+  // デモ用サンプル顧客の架空ID（Udemo_始まり）は実在しないので送らない
+  if (!LINE_TOKEN || !userId || isDemoLineId(userId)) return
   await fetch('https://api.line.me/v2/bot/message/push', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${LINE_TOKEN}` },
