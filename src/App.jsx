@@ -100,11 +100,11 @@ export default function App() {
           <nav className="nav">
             <NavLink to="/" end>ダッシュボード</NavLink>
             <NavLink to="/talk">トーク</NavLink>
-            <NavLink to="/timetable">予約TT</NavLink>
+            <NavLink to="/timetable">予約表</NavLink>
             <NavLink to="/checkin">チェックイン</NavLink>
             <NavLink to="/customers">顧客一覧</NavLink>
             <NavLink to="/alerts">フォロー漏れ</NavLink>
-            <NavLink to="/sns-gallery">📸 SNS素材</NavLink>
+            <NavLink to="/sns-gallery">SNS素材</NavLink>
             {role === 'owner' && <NavLink to="/sales">売上</NavLink>}
             <NavLink to="/new">新規登録</NavLink>
             {role === 'owner' && <NavLink to="/settings">設定</NavLink>}

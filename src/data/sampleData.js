@@ -324,7 +324,41 @@ const NOTES = ['梅雨時に広がりやすい。', '根元のうねりが気に
 const PATTERNS = ['約4週間ごと', '約5週間ごと', '約6週間ごと', '約2ヶ月ごと', '約3ヶ月ごと・不定期']
 const SOURCES = ['hotpepper', 'instagram', 'google', 'referral', 'line']
 const RECIPES = ['オラ8-5 + OX4.5% 35分', '5NB + OX3% 40分', 'ケアブリーチ1回→9-Bv', 'ロッド中 1液N8分 / 2液5分', 'ノンジアミン 5NB OX3%', 'オラ7-1 + 6-7 = 2:1']
+const NOTE_POOL = [
+  '少し明るめ希望', '暗めトーンに', '前回と同じで', '毛先を整える程度',
+  '根元のうねりが気になるとのこと', '肩につく長さでキープ希望',
+  '次回はインナーカラーを検討中', '前髪は目にかからない長さで',
+  '頭皮が敏感なので低刺激剤を使用', '職場の規定で暗めトーン厳守',
+  '結婚式が近いのでダメージを抑えめに', 'アイロンを毎日使うとのこと',
+]
 
+// デモ用のBefore/After写真プール（Unsplash・商用利用可／クレジット表記不要）。
+// 髪型・毛先が主役で顔が写り込みにくいカットを選んでいる（カルテ写真としての自然さと、
+// 実在の人物が特定されにくいことの両立）。実店舗のforkでは初期セットアップ時に
+// サンプル顧客ごと削除する前提の、あくまでデモ表示用の素材。
+const PH = (id) => `https://images.unsplash.com/photo-${id}?w=480&h=480&fit=crop&q=70`
+const PHOTO_PAIRS = [
+  [PH('1596911647169-7085321c81b8'), PH('1560264641-1b5191cc63e2')],
+  [PH('1614020863825-28a0bb7e3c3c'), PH('1588075438444-11018654f08d')],
+  [PH('1602549179763-ce6c9df961b7'), PH('1472747624745-ce92d32d3c24')],
+  [PH('1554519934-e32b1629d9ee'), PH('1605980766335-d3a41c7332a1')],
+  [PH('1560264641-1b5191cc63e2'), PH('1614020863825-28a0bb7e3c3c')],
+  [PH('1588075438444-11018654f08d'), PH('1596911647169-7085321c81b8')],
+]
+
+// 施術記録に添付するBefore/After写真を作る。
+// snsConsent は「SNS掲載に同意」チェックの状態で、SNS素材ギャラリーの抽出条件になる。
+function makePhotos() {
+  const [before, after] = pick(PHOTO_PAIRS)
+  const consent = rnd() < 0.65
+  return [
+    { url: before, tag: 'before', snsConsent: consent },
+    { url: after, tag: 'after', snsConsent: consent },
+  ]
+}
+
+// メモ・写真は「入っているのが普通」の状態にする。以前はメモ30%・写真0%だったため、
+// 前回カルテのプレビューやSNS素材ギャラリーがほぼ空に見えていた。
 function makeHistory(count, lastVisit, staff, gender) {
   const menus = gender === '女性' ? F_MENUS : M_MENUS
   const out = []
@@ -336,8 +370,9 @@ function makeHistory(count, lastVisit, staff, gender) {
       date: fmt(d),
       staff,
       menu,
-      note: rnd() < 0.3 ? pick(['少し明るめ希望', '暗めトーンに', '前回と同じで', '毛先を整える程度']) : '',
+      note: rnd() < 0.75 ? pick(NOTE_POOL) : '',
       recipe: hasRecipe ? { note: pick(RECIPES) } : null,
+      photos: rnd() < 0.45 ? makePhotos() : [],
     })
     d.setDate(d.getDate() - int(26, 45))
   }
@@ -596,6 +631,87 @@ const activeHandReservations = handReservations.filter((r) => !(SAMPLE_STAFF_OFF
 const baseReservations = [...activeHandReservations, ...genReservations(sampleCustomers, activeHandReservations)]
 const cycleReservations = genCycleReservations(sampleCustomers, baseReservations)
 export const sampleReservations = [...baseReservations, ...cycleReservations]
+
+// ===== デモ表示の整合性をとる後処理 =====
+// これが無いと、予約が「済」になっているのに施術記録が1件も無いため
+//   ・今日の売上 ¥0 / 今日の来店 0人（本日の予約は14件あるのに）
+//   ・施術記録の入力もれアラートが38件
+// という「使われていない店」に見える状態になる。商談・LP用スクリーンショットの
+// 品質に直結するのでここで辻褄を合わせる。
+
+// 記録もれアラートは機能デモとしてわざと少数だけ残す（0件だと機能自体が見えないため）
+const KEEP_UNRECORDED = 3
+
+// 施術料金の概算（utils.js の priceOf と同じ計算。循環importを避けるためここに持つ）
+function estPrice(menu) {
+  if (!menu) return 4500
+  let p = 4500
+  if (/カラー|白髪/.test(menu)) p += 4000
+  if (/ブリーチ/.test(menu)) p += 5000
+  if (/パーマ|矯正|デジ/.test(menu)) p += 6000
+  if (/TR|トリートメント/.test(menu)) p += 2000
+  if (/スパ/.test(menu)) p += 2500
+  if (/眉/.test(menu)) p += 500
+  return p
+}
+
+function makeRecordFromReservation(r) {
+  const hasRecipe = /カラー|白髪|ブリーチ|パーマ|矯正/.test(r.menu) && rnd() < 0.8
+  return {
+    date: r.date,
+    staff: r.staff,
+    menu: r.menu,
+    note: rnd() < 0.75 ? pick(NOTE_POOL) : '',
+    recipe: hasRecipe ? { note: pick(RECIPES) } : null,
+    photos: rnd() < 0.45 ? makePhotos() : [],
+  }
+}
+
+;(function reconcileDemoRecords() {
+  const TODAY_ISO_LOCAL = dayOffset(0)
+  const now = new Date()
+  const byId = new Map(sampleCustomers.map((c) => [c.id, c]))
+
+  // 手書き5名（c001〜c005）の履歴にも写真を足す。カルテのスクリーンショットで
+  // Before/Afterが必ず1組は写るように、直近2件は確実に付ける。
+  sampleCustomers.slice(0, 5).forEach((c) => {
+    (c.history || []).forEach((h, i) => {
+      if (h.photos && h.photos.length) return
+      if (i < 2 || rnd() < 0.4) h.photos = makePhotos()
+      else h.photos = []
+    })
+  })
+
+  // 来店が終わっているはずの予約のうち、施術記録がまだ無いものを新しい順に拾う
+  const pending = sampleReservations
+    .filter((r) => !r.cancelled && r.customerId && r.date <= TODAY_ISO_LOCAL)
+    .filter((r) => r.date < TODAY_ISO_LOCAL || new Date(`${r.date}T${r.end || r.start || '00:00'}:00`) <= now)
+    .filter((r) => {
+      const c = byId.get(r.customerId)
+      return c && !(c.history || []).some((h) => h.date === r.date)
+    })
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+
+  // 新しいものから記録を入れ、いちばん古い数件だけ「記録もれ」として残す
+  pending.slice(0, Math.max(0, pending.length - KEEP_UNRECORDED)).forEach((r) => {
+    const c = byId.get(r.customerId)
+    c.history = [makeRecordFromReservation(r), ...(c.history || [])]
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+    c.visitCount = (c.visitCount || 0) + 1
+    c.totalSpent = (c.totalSpent || 0) + estPrice(r.menu)
+  })
+
+  // 追加した記録に合わせて最終来店日・直近メニュー・ステータスを貼り直す
+  sampleCustomers.forEach((c) => {
+    if (!c.history || !c.history.length) return
+    c.lastVisit = c.history[0].date
+    c.lastMenu = c.history[0].menu
+    const days = Math.floor((TODAY_BASE - new Date(c.lastVisit + 'T00:00:00')) / 86400000)
+    if (days < DEFAULT_THRESHOLDS.followupDays && (c.status === 'dormant' || c.status === 'followup')) {
+      c.status = c.visitCount >= DEFAULT_THRESHOLDS.vipVisits ? 'vip' : 'regular'
+    }
+  })
+})()
 
 // トーク画面のデモ用サンプル会話（LINE公式アカウントの受信・返信イメージ）
 const msg = (id, customerId, direction, text, createdAt, read = true) =>
