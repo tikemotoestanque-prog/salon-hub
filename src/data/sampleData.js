@@ -78,6 +78,14 @@ const visit = (date, staff, menu, note, recipe) => ({ date, staff, menu, note, r
 export const DEMO_LINE_PREFIX = 'Udemo_'
 const DEMO_LINE_ID = (id) => `${DEMO_LINE_PREFIX}${id}`
 
+// デモ顧客の電話番号。
+// 日本にはアメリカの「555-01XX」のようなフィクション用の予約番号帯が無いため、
+// 総務省の電気通信番号指定状況で「未割当」になっている 0900 帯（090-0XXX-XXXX）を使う。
+// ランダムな 090/080/070 だと実在の方に繋がってしまう可能性があり、
+// 商談資料・LPのスクリーンショットに載せる以上それは避けなければならない。
+// 　※ 080-0XXX はフリーダイヤル 0800 と紛らわしいため使わない
+const demoPhone = () => `090-0${String(int(100, 999))}-${String(int(1000, 9999))}`
+
 // 手書きの主要5名（リッチなデータ）。この後ろに自動生成95名を足して計100名にする。
 const handCustomers = [
   {
@@ -86,7 +94,7 @@ const handCustomers = [
     kana: 'ヤマダ ハナコ',
     gender: '女性',
     birthday: '1988-03-12',
-    phone: '090-1234-5678',
+    phone: '090-0123-4567',
     email: 'hanako.y@example.com',
     status: 'vip',
     source: 'hotpepper',
@@ -123,7 +131,7 @@ const handCustomers = [
     kana: 'ササキ ケンイチ',
     gender: '男性',
     birthday: '1979-07-30',
-    phone: '080-9876-5432',
+    phone: '090-0987-6543',
     email: 'ken.sasaki@example.com',
     status: 'followup',
     source: 'referral',
@@ -160,7 +168,7 @@ const handCustomers = [
     kana: 'スズキ ミサキ',
     gender: '女性',
     birthday: '2001-11-05',
-    phone: '070-2222-3333',
+    phone: '090-0222-3333',
     email: 'misaki.s@example.com',
     status: 'new',
     source: 'instagram',
@@ -189,7 +197,7 @@ const handCustomers = [
     kana: 'タカハシ ユミ',
     gender: '女性',
     birthday: '1965-01-22',
-    phone: '090-4444-5555',
+    phone: '090-0444-5555',
     email: 'yumi.t@example.com',
     status: 'dormant',
     source: 'google',
@@ -226,7 +234,7 @@ const handCustomers = [
     kana: 'イトウ ダイスケ',
     gender: '男性',
     birthday: '1992-09-18',
-    phone: '080-6666-7777',
+    phone: '090-0666-7777',
     email: 'daisuke.i@example.com',
     status: 'regular',
     source: 'line',
@@ -416,7 +424,7 @@ function genCustomers(n) {
       kana: `${sei[1]} ${mei[1]}`,
       gender,
       birthday: `${int(1962, 2005)}-${String(int(1, 12)).padStart(2, '0')}-${String(int(1, 28)).padStart(2, '0')}`,
-      phone: `0${pick(['90', '80', '70'])}-${int(1000, 9999)}-${int(1000, 9999)}`,
+      phone: demoPhone(),
       email: `member${100 + i}@example.com`,
       status,
       source: pick(SOURCES),

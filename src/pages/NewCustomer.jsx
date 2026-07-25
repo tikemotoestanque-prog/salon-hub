@@ -80,7 +80,7 @@ export default function NewCustomer() {
           </div>
           <div className="field">
             <label>電話番号</label>
-            <input value={f.phone} onChange={set('phone')} placeholder="090-1234-5678" />
+            <input value={f.phone} onChange={set('phone')} placeholder="090-0123-4567" />
           </div>
           <div className="field">
             <label>メール</label>
