@@ -294,18 +294,23 @@ export default function Dashboard() {
                   const c = r.customerId ? customers.find((x) => x.id === r.customerId) : null
                   const prevRecord = c?.history?.find((h) => h.date !== r.date) || null
                   const prevPhoto = prevRecord?.photos?.[0]?.url
-                  const prevNote = prevRecord?.note
+                  // メモが未入力の記録も多いため、メモが無いときは前回来店日＋メニューを代わりに出す
+                  const prevSummary = prevRecord
+                    ? (prevRecord.note
+                        ? prevRecord.note
+                        : [prevRecord.date ? prevRecord.date.slice(5).replace('-', '/') : '', prevRecord.menu].filter(Boolean).join(' '))
+                    : ''
                   return (
-                  <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', background: 'var(--bg)', borderRadius: 6, cursor: 'pointer' }} onClick={() => nav('/timetable')}>
+                  <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', background: 'var(--bg)', borderRadius: 6, cursor: 'pointer' }} onClick={() => nav(r.customerId ? '/customer/' + r.customerId : '/timetable')}>
                     <span style={{ fontWeight: 700, fontSize: 13, minWidth: 48 }}>{r.start}</span>
                     {prevPhoto && (
                       <img src={prevPhoto} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover', flexShrink: 0 }} />
                     )}
                     <span style={{ flex: 1, fontSize: 13, minWidth: 0 }}>
                       <div>{r.customer}</div>
-                      {prevNote && (
+                      {prevSummary && (
                         <div style={{ fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          前回カルテ：{prevNote}
+                          前回カルテ：{prevSummary}
                         </div>
                       )}
                     </span>
