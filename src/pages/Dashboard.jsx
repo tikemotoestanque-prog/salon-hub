@@ -8,6 +8,20 @@ import { yen, visitPrice, daysSince, TODAY, TODAY_ISO, IS_DEMO, resProgress } fr
 
 const WD = ['日', '月', '火', '水', '木', '金', '土']
 
+// 通知の受信ボックスを流入経路ごとに分ける（予約／LINE／Instagram）。
+// LIFF経由の新規登録（new_customer）はLINE起点なのでLINE側に含める。
+const notiChannel = (n) =>
+  n.type === 'instagram_dm' ? 'instagram'
+    : (n.type === 'reservation' || n.type === 'checkin') ? 'reservation'
+      : 'line'
+
+const NOTI_TABS = [
+  { key: 'all', label: 'すべて', icon: '', color: 'var(--accent)' },
+  { key: 'reservation', label: '予約', icon: '📅', color: '#2c5e3c' },
+  { key: 'line', label: 'LINE', icon: '💬', color: '#06C755' },
+  { key: 'instagram', label: 'Instagram', icon: '📷', color: '#c13584' },
+]
+
 export default function Dashboard() {
   const { customers, reservations, settings } = useStore()
   const nav = useNavigate()
@@ -15,6 +29,7 @@ export default function Dashboard() {
   const [notifications, setNotifications] = useState([])
   const [showNotifications, setShowNotifications] = useState(false)
   const [showUnrecorded, setShowUnrecorded] = useState(false)
+  const [notiTab, setNotiTab] = useState('all')
 
   const fetchNotifications = () => {
     fetch('/api/notifications')
@@ -44,6 +59,21 @@ export default function Dashboard() {
   }
 
   const unreadCount = notifications.filter((n) => !n.read).length
+
+  // タブごとの件数（バッジは未読数、タブ自体は通知が1件でもあれば出す）
+  const notiTabStats = useMemo(() => {
+    const s = { all: { total: notifications.length, unread: unreadCount } }
+    NOTI_TABS.slice(1).forEach((t) => { s[t.key] = { total: 0, unread: 0 } })
+    notifications.forEach((n) => {
+      const ch = notiChannel(n)
+      if (!s[ch]) return
+      s[ch].total++
+      if (!n.read) s[ch].unread++
+    })
+    return s
+  }, [notifications, unreadCount])
+
+  const visibleNotis = notiTab === 'all' ? notifications : notifications.filter((n) => notiChannel(n) === notiTab)
 
   const m = useMemo(() => {
     const monthPrefix = TODAY_ISO.slice(0, 7)
@@ -172,13 +202,49 @@ export default function Dashboard() {
               <span>お客様からの通知</span>
               {unreadCount > 0 && <span className="notice-count">{unreadCount}件未読</span>}
             </h3>
-            <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--muted)' }}>予約・LINEメッセージ・ブロックなど、対応が必要な通知がここに届きます。（30秒ごと自動更新）</p>
+            <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--muted)' }}>予約・LINEメッセージ・InstagramのDMなど、対応が必要な通知がここに届きます。（30秒ごと自動更新）</p>
             {notifications.length === 0 ? (
               <div style={{ color: 'var(--muted)', fontSize: 13 }}>新しい通知はありません</div>
             ) : (
               <>
+              {/* 受信ボックスのタブ：流入経路ごとに絞り込む */}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '0 0 10px' }}>
+                {NOTI_TABS.map((t) => {
+                  const st = notiTabStats[t.key] || { total: 0, unread: 0 }
+                  const active = notiTab === t.key
+                  return (
+                    <button
+                      key={t.key}
+                      onClick={() => { setNotiTab(t.key); setShowNotifications(false) }}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 4,
+                        fontSize: 12, padding: '4px 10px', borderRadius: 999, cursor: 'pointer',
+                        border: `1px solid ${active ? t.color : '#ddd'}`,
+                        background: active ? t.color : '#fff',
+                        color: active ? '#fff' : st.total ? '#555' : '#aaa',
+                        fontWeight: active ? 700 : 400,
+                      }}
+                    >
+                      {t.icon && <span>{t.icon}</span>}
+                      <span>{t.label}</span>
+                      <span style={{ opacity: 0.8 }}>{st.total}</span>
+                      {st.unread > 0 && (
+                        <span style={{
+                          fontSize: 10, lineHeight: 1, padding: '2px 5px', borderRadius: 999,
+                          background: active ? 'rgba(255,255,255,.28)' : '#e53935',
+                          color: '#fff', fontWeight: 700,
+                        }}>{st.unread}</span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+              {visibleNotis.length === 0 ? (
+              <div style={{ color: 'var(--muted)', fontSize: 13 }}>このカテゴリの通知はありません</div>
+              ) : (
+              <>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {(showNotifications ? notifications.slice(0, 15) : notifications.slice(0, 6)).map((n) => {
+                {(showNotifications ? visibleNotis.slice(0, 15) : visibleNotis.slice(0, 6)).map((n) => {
                   const isBlock = n.type === 'line_block'
                   const isReservation = n.type === 'reservation'
                   const isCheckin = n.type === 'checkin'
@@ -209,7 +275,7 @@ export default function Dashboard() {
                             ? <button onClick={() => nav('/talk/' + n.customer_id)} style={{ fontSize: 11, padding: '2px 8px', border: '1px solid #06C755', borderRadius: 4, background: 'none', cursor: 'pointer', color: '#06C755' }}>トークで返信 →</button>
                             : <a href="https://chat.line.biz/account/@280vvwct" target="_blank" rel="noreferrer" style={{ fontSize: 11, padding: '2px 8px', border: '1px solid #06C755', borderRadius: 4, background: 'none', cursor: 'pointer', color: '#06C755', textDecoration: 'none' }}>LINEで返信 →</a>
                         )}
-                        {isReservation && <a href="/timetable" style={{ fontSize: 11, padding: '2px 8px', border: '1px solid #2c5e3c', borderRadius: 4, background: 'none', cursor: 'pointer', color: '#2c5e3c', textDecoration: 'none' }}>予約TTを見る →</a>}
+                        {isReservation && <a href="/timetable" style={{ fontSize: 11, padding: '2px 8px', border: '1px solid #2c5e3c', borderRadius: 4, background: 'none', cursor: 'pointer', color: '#2c5e3c', textDecoration: 'none' }}>予約表を見る →</a>}
                         {(isCheckin || isNewCustomer) && n.customer_id && <button onClick={() => nav('/customer/' + n.customer_id)} style={{ fontSize: 11, padding: '2px 8px', border: `1px solid ${iconColor}`, borderRadius: 4, background: 'none', cursor: 'pointer', color: iconColor }}>カルテを見る →</button>}
                         {isInstagramDm && (
                           n.customer_id
@@ -221,13 +287,15 @@ export default function Dashboard() {
                   )
                 })}
               </div>
-              {notifications.length > 6 && (
+              {visibleNotis.length > 6 && (
                 <p
                   style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--accent)', cursor: 'pointer' }}
                   onClick={() => setShowNotifications((v) => !v)}
                 >
-                  {showNotifications ? '閉じる ▲' : `他 ${Math.min(notifications.length, 15) - 6} 件を詳しく見る ▼`}
+                  {showNotifications ? '閉じる ▲' : `他 ${Math.min(visibleNotis.length, 15) - 6} 件を詳しく見る ▼`}
                 </p>
+              )}
+              </>
               )}
               </>
             )}
