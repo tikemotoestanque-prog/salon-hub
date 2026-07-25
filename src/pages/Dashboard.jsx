@@ -15,6 +15,19 @@ const notiChannel = (n) =>
     : (n.type === 'reservation' || n.type === 'checkin') ? 'reservation'
       : 'line'
 
+// 通知の受信時刻の表示。DBにはUTCのISO文字列で入っているため、そのまま切り出すと
+// 日本時間から9時間ずれる（14:20に届いた通知が「05:20」と出てしまう）。
+// 端末のタイムゾーンに変換したうえで、当日は時刻だけ・前日以前は日付も出す。
+function fmtNotiTime(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (isNaN(d)) return String(iso).slice(0, 16).replace('T', ' ')
+  const hm = d.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })
+  const isToday = d.toLocaleDateString('ja-JP') === new Date().toLocaleDateString('ja-JP')
+  if (isToday) return hm
+  return `${d.toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${hm}`
+}
+
 const NOTI_TABS = [
   { key: 'all', label: 'すべて', icon: '', color: 'var(--accent)' },
   { key: 'reservation', label: '予約', icon: '📅', color: '#2c5e3c' },
@@ -263,7 +276,7 @@ export default function Dashboard() {
                             <span style={{ cursor: 'pointer', color: 'var(--accent)' }} onClick={() => nav('/customer/' + n.customer_id)}>{n.customer_name}</span>
                           ) : (n.customer_name || '未登録のお客様')}
                         </span>
-                        <span style={{ fontSize: 11, color: 'var(--muted)' }}>{n.created_at?.slice(0, 16).replace('T', ' ')}</span>
+                        <span style={{ fontSize: 11, color: 'var(--muted)' }}>{fmtNotiTime(n.created_at)}</span>
                       </div>
                       <div style={{ fontSize: 13, color: isBlock ? '#d32f2f' : '#333' }}>{n.message}</div>
                       <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
