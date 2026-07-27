@@ -1,6 +1,7 @@
 import { useMemo, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../store.jsx'
+import { useAuth } from '../AuthContext.jsx'
 import { StatusBadge } from '../components/Badges.jsx'
 import { RES_SOURCE_META } from '../data/sampleData.js'
 import { useToast } from '../components/Toast.jsx'
@@ -37,6 +38,7 @@ const NOTI_TABS = [
 
 export default function Dashboard() {
   const { customers, reservations, settings } = useStore()
+  const { session } = useAuth()
   const nav = useNavigate()
   const toast = useToast()
   const [notifications, setNotifications] = useState([])
@@ -44,8 +46,13 @@ export default function Dashboard() {
   const [showUnrecorded, setShowUnrecorded] = useState(false)
   const [notiTab, setNotiTab] = useState('all')
 
+  // 通知APIは顧客名・LINE本文を含むためログイン必須（api/_lib/auth.js参照）。
+  // アクセストークンをBearerで送る。未ログイン時は呼ばない。
+  const token = session?.access_token
+
   const fetchNotifications = () => {
-    fetch('/api/notifications')
+    if (!token) return
+    fetch('/api/notifications', { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => r.json())
       .then((d) => setNotifications(d.notifications || []))
       .catch(() => {})
@@ -55,13 +62,13 @@ export default function Dashboard() {
     fetchNotifications()
     const timer = setInterval(fetchNotifications, 30000)
     return () => clearInterval(timer)
-  }, [])
+  }, [token])
 
   const markRead = async (id) => {
     try {
       const res = await fetch('/api/notifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || ''}` },
         body: JSON.stringify({ id }),
       })
       if (!res.ok) throw new Error('failed')

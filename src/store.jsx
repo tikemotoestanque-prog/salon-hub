@@ -378,9 +378,10 @@ export function StoreProvider({ children }) {
       return { ok: true }
     }
     try {
+      // 送信APIはログイン必須（api/_lib/auth.js参照）。アクセストークンをBearerで送る。
       const res = await fetch('/api/send-line', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
         body: JSON.stringify({ customerId, text, channel }),
       })
       const data = await res.json().catch(() => ({}))
