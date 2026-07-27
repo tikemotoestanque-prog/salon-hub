@@ -193,6 +193,25 @@ export function stampStatus(c, usedKeys = []) {
   return { visitCount, currentStamps, completedCycles, nextMilestone, earned, nextCoupon }
 }
 
+// Enterキーで「送信・確定」してよいかの判定（日本語入力の変換確定と区別する）。
+//
+// ⚠️ 日本語入力(IME)で変換中にEnterを押すと「変換の確定」のつもりなのに、
+// 素の `e.key === 'Enter'` 判定だとそのまま送信されてしまう。
+// 「では、」のような書きかけが顧客へ送られる事故になるため、必ずこの関数を使う。
+//
+// isComposing は変換中だけ true になる。古いSafari等で未対応の場合に備えて、
+// IME入力中を表す keyCode 229 でも弾く（両方見るのが定石）。
+// Shift+Enter は改行として扱いたいので送信しない。
+//
+// 使い方：onKeyDown={(e) => { if (isSubmitEnter(e)) { e.preventDefault(); send() } }}
+export function isSubmitEnter(e) {
+  if (e.key !== 'Enter') return false
+  if (e.shiftKey) return false
+  if (e.nativeEvent?.isComposing || e.isComposing) return false
+  if (e.keyCode === 229) return false
+  return true
+}
+
 // 来店回数・累計・最終来店日からステータスを自動判定（設定の閾値を使う）
 export function computeStatus(c, th) {
   const days = daysSince(c.lastVisit)

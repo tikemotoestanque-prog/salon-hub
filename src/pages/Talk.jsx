@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../store.jsx'
 import { hasSupabase } from '../supabaseClient.js'
+import { isSubmitEnter } from '../utils.js'
 
 const fmtTime = (iso) => {
   if (!iso) return ''
@@ -211,7 +212,7 @@ export default function Talk() {
                     value={draft}
                     disabled={!active.customerId || !canReply || sending}
                     onChange={(e) => setDraft(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() } }}
+                    onKeyDown={(e) => { if (isSubmitEnter(e)) { e.preventDefault(); handleSend() } }}
                   />
                   <button
                     className="btn"

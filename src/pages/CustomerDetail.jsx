@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useStore } from '../store.jsx'
 import { StatusBadge, SourceBadge } from '../components/Badges.jsx'
 import { G_REVIEW_META } from '../data/sampleData.js'
-import { initials, daysSince, yen, gReview, TODAY_ISO, stampStatus } from '../utils.js'
+import { initials, daysSince, yen, gReview, TODAY_ISO, stampStatus, isSubmitEnter } from '../utils.js'
 
 const STEP_CLASS = { '配信済': 's-done', '予約': 's-sched', '未配信': 's-none', '未対応': 's-todo', '未送信': 's-none' }
 
@@ -136,7 +136,7 @@ export default function CustomerDetail() {
               <input
                 value={newTag}
                 onChange={(e) => setNewTag(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag() } }}
+                onKeyDown={(e) => { if (isSubmitEnter(e)) { e.preventDefault(); addTag() } }}
                 placeholder="新しいタグ"
                 style={{ width: 120 }}
               />
