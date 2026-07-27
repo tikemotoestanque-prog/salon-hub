@@ -11,3 +11,10 @@ dist-ssr
 logs
 *.log
 npm-debug.log*
+
+# viteが設定ファイルを読むたびに作る一時ファイル。
+# 通常は自動で消えるが、FUSEマウント上の作業環境では削除がブロックされて溜まっていく。
+vite.config.js.timestamp-*
+
+# 過去のリネーム検証で残ったスクラップ（中身は "a---" / "b" だけ）
+_rn_dst*.txt
