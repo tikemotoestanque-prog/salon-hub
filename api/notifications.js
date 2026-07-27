@@ -1,5 +1,8 @@
-// GET /api/notifications → 未読通知一覧
-// POST /api/notifications { id } → 既読にする
+// GET /api/notifications → 未読通知一覧（★要ログイン。オーナー／スタッフどちらでも可）
+// POST /api/notifications { id } → 既読にする（★要ログイン）
+//   ⚠️ この2つは2026-07-25まで無認証だった。通知には顧客名とLINE・InstagramのDM本文が
+//   入るため、店のURLを知っていれば誰でも読める状態になっていた（api/_lib/auth.js の
+//   コメント参照）。RLSはservice_role経由のこの関数には効かないので、ここで止める。
 // POST /api/notifications { action: 'listStaff' | 'createStaff' | 'deleteStaff', ... }
 //   → スタッフのログインアカウント管理（オーナー権限のみ・自己サービス化）
 // POST /api/notifications { action: 'syncRichMenus', richMenu } → LINEリッチメニューの
@@ -22,6 +25,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { admin } from './_lib/admin.js'
+import { requireAnyUser, requireOwner } from './_lib/auth.js'
 import { checkLineChannel, saveLineHealth } from './_lib/lineHealth.js'
 import { DEFAULT_SALON_NAME } from '../src/config/defaults.js'
 
@@ -32,27 +36,9 @@ const supabase = createClient(
 
 const LINE_TOKEN = process.env.LINE_CHANNEL_ACCESS_TOKEN
 
-// リクエストのAuthorizationヘッダーからログイン中の本人を特定し、
-// オーナー権限（user_metadata.role !== 'staff'）であることを確認する
-async function requireOwner(req) {
-  const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '')
-  if (!token) return null
-  const { data, error } = await admin.auth.getUser(token)
-  if (error || !data?.user) return null
-  const role = data.user.user_metadata?.role === 'staff' ? 'staff' : 'owner'
-  if (role !== 'owner') return null
-  return data.user
-}
-
-// ログイン中の本人確認のみ（オーナー／スタッフどちらでも可）。
-// 施術記録・チェックインはスタッフも行う操作のため、リッチメニューの紐付けはスタッフも呼べる。
-async function requireAnyUser(req) {
-  const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '')
-  if (!token) return null
-  const { data, error } = await admin.auth.getUser(token)
-  if (error || !data?.user) return null
-  return data.user
-}
+// 認証ヘルパー（requireOwner / requireAnyUser）は api/_lib/auth.js に共通化した。
+// send-line.js からも同じ判定を使うため（_lib配下はVercelのサーバーレス関数数に
+// カウントされないので、関数12個の上限を消費しない）。
 
 // ===== LINEリッチメニュー連携 =====
 // 「新規/常連/VIP/要フォロー/休眠」の5ステータス固定（Settings.jsxの自動判定と同じ区分）。
@@ -321,6 +307,10 @@ export default async function handler(req, res) {
     // 全店舗管理ダッシュボード用の利用状況サマリー（要トークン認証、上記コメント参照）
     if (req.query?.stats === '1') return handleAdminStats(req, res)
 
+    // ★通知一覧は顧客名とLINE・InstagramのDM本文を含むため、ログイン必須。
+    const caller = await requireAnyUser(req)
+    if (!caller) return res.status(401).json({ error: 'unauthorized' })
+
     const { data, error } = await supabase
       .from('notifications')
       .select('*')
@@ -335,6 +325,11 @@ export default async function handler(req, res) {
     if (req.body?.action === 'linkRichMenu') return handleRichMenuLink(req, res)
     if (req.body?.action === 'checkLineHealth') return handleCheckLineHealth(req, res)
     if (req.body?.action) return handleStaffAction(req, res)
+
+    // ★既読化もログイン必須（第三者に勝手に既読にされないようにする）。
+    const caller = await requireAnyUser(req)
+    if (!caller) return res.status(401).json({ error: 'unauthorized' })
+
     const { id } = req.body
     if (!id) return res.status(400).json({ error: 'id required' })
     await supabase.from('notifications').update({ read: true }).eq('id', id)

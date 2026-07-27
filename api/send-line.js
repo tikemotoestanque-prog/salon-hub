@@ -11,8 +11,15 @@
 //   内容を変えられるよう、個別push（cron-remind.js / cron-birthday.jsと同じ方式）をループする。
 // モード3（トーク画面からの返信）  body: { customerId, text }
 //   顧客詳細のトーク画面から、スタッフが自由文でLINE返信する。送信後にmessagesテーブルへも記録する。
+//
+// ★3モードとも要ログイン（オーナー／スタッフどちらでも可）。
+//   ⚠️ 2026-07-25まで無認証だった。店のURLさえ知っていれば第三者が店のLINE公式アカウントから
+//   任意の相手へ任意の文面を送れる（なりすまし）状態で、顧客IDを総当たりすれば顧客への
+//   一斉送信も可能だった。この関数はservice_roleでDBに触るためRLSでは止まらない。
+//   詳細は api/_lib/auth.js のコメント参照。
 
 import { createClient } from '@supabase/supabase-js'
+import { requireAnyUser } from './_lib/auth.js'
 import { getTemplates, applyTemplate } from './_lib/templates.js'
 import { DEFAULT_SALON_NAME } from '../src/config/defaults.js'
 import { sendInstagramMessage } from './_lib/instagram.js'
@@ -137,6 +144,11 @@ async function handleInstagramReply(req, res, supabase, customer, customerId, te
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
+
+  // ★どのモードでもログイン必須。モード分岐より前に必ず通す。
+  const caller = await requireAnyUser(req)
+  if (!caller) return res.status(401).json({ error: 'unauthorized' })
+
   if (Array.isArray(req.body?.customerIds)) return handleBroadcast(req, res)
   if (req.body?.customerId && typeof req.body?.text === 'string') return handleReply(req, res)
   return handleSingle(req, res)

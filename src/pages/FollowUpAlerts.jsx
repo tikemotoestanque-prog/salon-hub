@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store.jsx'
+import { useAuth } from '../AuthContext.jsx'
 import { StatusBadge, SourceBadge } from '../components/Badges.jsx'
 import { daysSince } from '../utils.js'
 
 export default function FollowUpAlerts() {
   const { customers, settings } = useStore()
+  const { session } = useAuth()
   const nav = useNavigate()
   const THRESHOLD = settings?.thresholds?.followupDays || 60
 
@@ -45,9 +47,10 @@ export default function FollowUpAlerts() {
     setSending(true)
     setResult('')
     try {
+      // 送信APIはログイン必須（api/_lib/auth.js参照）。アクセストークンをBearerで送る。
       const res = await fetch('/api/send-line', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
         body: JSON.stringify({ customerIds: [...selected] }),
       })
       const data = await res.json()
