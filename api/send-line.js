@@ -98,25 +98,34 @@ async function handleReply(req, res) {
   // channel未指定（旧クライアント）は今まで通りLINEとして扱う
   if (channel === 'instagram') return handleInstagramReply(req, res, supabase, customer, customerId, text)
 
-  if (!LINE_TOKEN) return res.status(500).json({ error: 'LINE_CHANNEL_ACCESS_TOKEN not set' })
   const lineUserId = customer?.integrations?.lineUserId
   if (!lineUserId) return res.status(400).json({ error: 'この顧客はLINE未連携です' })
 
-  const result = await pushLine(lineUserId, [{ type: 'text', text }])
-  if (!result.ok) return res.status(result.status || 500).json({ error: result.data })
+  // デモ用サンプル顧客（Udemo_始まりの架空ID）は実送信できないため、
+  // 一斉送信（handleBroadcast）と同じくデモ送信として成功扱いにする。
+  // ここを分けないと、架空IDのままLINE APIを叩いて必ず失敗し、
+  // 商談中にトーク返信を実演した瞬間にエラーが出てしまう。
+  const isDemo = isDemoLineId(lineUserId)
+  if (!isDemo) {
+    if (!LINE_TOKEN) return res.status(500).json({ error: 'LINE_CHANNEL_ACCESS_TOKEN not set' })
+    const result = await pushLine(lineUserId, [{ type: 'text', text }])
+    if (!result.ok) return res.status(result.status || 500).json({ error: result.data })
+  }
 
+  // デモでも会話履歴には残す（返信した見た目が商談で必要なため）。
+  // 送信者名で本物と区別できるようにしておく。
   const { data: inserted, error: insErr } = await supabase.from('messages').insert({
     customer_id: customerId,
     line_user_id: lineUserId,
     channel: 'line',
     direction: 'out',
     text,
-    sender: 'スタッフ',
+    sender: isDemo ? 'スタッフ(デモ)' : 'スタッフ',
     read: true,
   }).select().maybeSingle()
   if (insErr) console.error('message insert', insErr)
 
-  return res.status(200).json({ ok: true, message: inserted })
+  return res.status(200).json({ ok: true, demo: isDemo, message: inserted })
 }
 
 // トーク画面からのInstagram返信。LINEと同じmessagesテーブルにchannel='instagram'で記録する。
